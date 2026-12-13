@@ -1,0 +1,32 @@
+# Test config: mock NCBI (no network), tiny simulated genomes. Paths are
+# relative to workflow/. Build data first: python3 ../.test/make_test_data.py
+ref_root: ../.test/results/references
+pipeline_dir: ../.test/results/references/_index_refs
+metadata_table: ../.test/results/references/assembly_metadata.tsv
+ncbi:
+  taxa:
+    - Trifolium
+  assembly_levels: []
+  exclude_atypical: false
+  exclude_accessions: []
+  include: genome,gff3,gtf,protein,cds,rna,seq-report
+  datasets_bin: ../.test/mock_datasets.py
+  download_retries: 0
+  download_runtime_min: 10
+local_assemblies_file: ../.test/local_assemblies.tsv
+figshare_api: ../.test/data/figshare     # mock API directory
+stats:
+  min_gap_length: 1
+  mem_mb: 1000
+  runtime_min: 10
+index:
+  samtools_faidx:
+    mem_mb: 1000
+    runtime_min: 10
+  gatk_dict:
+    mem_mb: 1000
+    runtime_min: 10
+  bwa_index:
+    mem_mb: 1000
+    runtime_min: 10
+    extra: ""

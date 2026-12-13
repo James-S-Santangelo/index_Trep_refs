@@ -1,7 +1,7 @@
+# Snakemake itself. Create with: conda env create -f environment.yaml -n index_refs
 channels:
   - conda-forge
   - bioconda
 dependencies:
-  - python=3.12
-  - snakemake=9.21.0
-
+  - python=3.14            # newest that solves with snakemake 9.27.2 (needs pandas < 3), Dec 2026
+  - snakemake=9.27.2

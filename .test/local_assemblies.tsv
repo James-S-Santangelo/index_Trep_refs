@@ -1,0 +1,3 @@
+name	organism	fasta	gff	source
+TestLocal	Trifolium repens	../.test/data/local/local_genome.fna.gz	../.test/data/local/local.gff	simulated
+TestFigshare	Trifolium repens	figshare:9001/111	figshare:9001/FS.gene.gff	mock figshare article 9001

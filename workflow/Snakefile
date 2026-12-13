@@ -1,108 +1,80 @@
-# Default workflow: index genome FASTAs (gunzip + samtools + GATK + BWA).
-# Run from repo root:
-#   snakemake -s workflow/Snakefile --directory workflow --cores 4 -p --use-conda
+# Download every GenBank genome assembly for a set of taxa (e.g. a genus) from
+# NCBI, add local assemblies not on NCBI, organise them as
+#   <ref_root>/<genus>/<species>/<assembly>/
+# write one metadata table for all of them, and index each genome for
+# samtools, GATK and BWA. Only assemblies without files on disk are downloaded,
+# so a rerun after `--refresh` fetches just the new ones.
 
+import os
 import re
-from pathlib import Path
+import sys
+import pandas as pd
+from snakemake.utils import min_version
+
+min_version("9.27.2")
+
+if not config:
+    raise ValueError(
+        "No config loaded. Run from workflow/ with --configfile ../config/server.yaml "
+        "(run_snakemake.sh does this)."
+    )
 
 
-configfile: "../config/config.yaml"
 include: "rules/common.smk"
 
 
-SRC = Path(config["source_dir"])
-LOG = f"{SRC}/Trep_ref_indexing_logs"
-ROWS = load_samples(config["samples_csv"])
-ROW_BY_ID = {r["row_id"]: r for r in ROWS}
-GENOMES = [r for r in ROWS if r["file_type"] == "genome"]
-ASM = lambda r: Path(r["file"].replace(".gz", "")).stem
-GENOME_LOOKUP = {(r["source"], ASM(r)): r for r in GENOMES}
-SOURCES = [r["source"] for r in GENOMES]
-ASSEMBLIES = [ASM(r) for r in GENOMES]
-SOURCE_SET = sorted(set(SOURCES))
-ASSEMBLY_SET = sorted(set(ASSEMBLIES))
+#################
+### VARIABLES ###
+#################
 
+REF_ROOT = config["ref_root"].rstrip("/")
+PIPE = config["pipeline_dir"].rstrip("/")
+LOGS = f"{PIPE}/logs"
+BENCH = f"{PIPE}/benchmarks"
+NCBI_DIR = f"{PIPE}/ncbi"
+NCBI_CFG = config["ncbi"]
 
-def genome_row(wc):
-    return GENOME_LOOKUP[(wc.source, wc.assembly)]
+# One assembly directory and the file prefix inside it. Every per-assembly
+# output is "{ASM_PREFIX}_<suffix>".
+ASM_DIR = f"{REF_ROOT}/{{genus}}/{{species}}/{{asm}}"
+ASM_PREFIX = f"{ASM_DIR}/{{prefix}}"
 
+###################
+### INPUT FILES ###
+###################
 
-def raw_path(r):
-    return str(SRC / r["source"] / r["file"])
+# Taxa: wildcard-safe slug -> name/taxid passed to NCBI
+TAXA = taxa_slugs(NCBI_CFG["taxa"])
+EXCLUDE = set(NCBI_CFG.get("exclude_accessions") or [])
+LOCAL = read_local_assemblies(config.get("local_assemblies_file"))
+print(
+    f"Taxa: {', '.join(TAXA.values())}; local assemblies: {len(LOCAL)}; "
+    f"excluded accessions: {len(EXCLUDE)}",
+    file=sys.stderr,
+)
 
 
 wildcard_constraints:
-    source="|".join(re.escape(s) for s in SOURCE_SET),
-    assembly="|".join(re.escape(a) for a in ASSEMBLY_SET),
+    taxon="|".join(re.escape(t) for t in TAXA),
+    genus=r"[a-z0-9_]+",
+    species=r"[a-z0-9_]+",
+    asm=r"[^/]+",
+    prefix=r"[^/]+",
 
 
+################
+### PIPELINE ###
+################
+
+
+# Final files requested directly (no .done sentinel); the assembly list comes
+# from the NCBI query checkpoint plus the local assembly table.
 rule all:
     input:
-        f"{SRC}/Trep_ref_indexing.done",
+        all_index_files,
+        config["metadata_table"],
 
 
-rule decompress_genome:
-    input:
-        lambda wc: raw_path(genome_row(wc)),
-    output:
-        ref=f"{SRC}/{{source}}/{{assembly}}.fna",
-    log:
-        f"{LOG}/decompress_genome/{{source}}_{{assembly}}.log",
-    shell:
-        "mkdir -p $(dirname {output.ref}) && gzip -dc {input} > {output.ref} 2> {log}"
-
-
-rule samtools_faidx:
-    input:
-        ref=rules.decompress_genome.output.ref,
-    output:
-        f"{SRC}/{{source}}/{{assembly}}.fna.fai",
-    log:
-        f"{LOG}/samtools_faidx/{{source}}_{{assembly}}.log",
-    conda:
-        "envs/ref.yaml",
-    shell:
-        "samtools faidx {input.ref} 2> {log}"
-
-
-rule gatk_sequence_dictionary:
-    input:
-        ref=rules.decompress_genome.output.ref,
-    output:
-        f"{SRC}/{{source}}/{{assembly}}.dict",
-    log:
-        f"{LOG}/gatk_sequence_dictionary/{{source}}_{{assembly}}.log",
-    conda:
-        "envs/ref.yaml",
-    shell:
-        "gatk CreateSequenceDictionary -R {input.ref} -O {output} 2> {log}"
-
-
-rule bwa_index:
-    input:
-        ref=rules.decompress_genome.output.ref,
-    output:
-        multiext(
-            f"{SRC}/{{source}}/{{assembly}}.fna",
-            ".amb",
-            ".ann",
-            ".bwt",
-            ".pac",
-        ),
-    log:
-        f"{LOG}/bwa_index/{{source}}_{{assembly}}.log",
-    conda:
-        "envs/ref.yaml",
-    shell:
-        "bwa index {input.ref} 2> {log}"
-
-
-rule Trep_ref_indexing_done:
-    input:
-        expand(rules.samtools_faidx.output, zip, source=SOURCES, assembly=ASSEMBLIES),
-        expand(rules.gatk_sequence_dictionary.output, zip, source=SOURCES, assembly=ASSEMBLIES),
-        expand(rules.bwa_index.output, zip, source=SOURCES, assembly=ASSEMBLIES),
-    output:
-        f"{SRC}/Trep_ref_indexing.done",
-    shell:
-        "touch {output}"
+include: "rules/acquire.smk"
+include: "rules/index.smk"
+include: "rules/metadata.smk"

@@ -1,0 +1,20 @@
+# Local execution on the lab server (no scheduler):
+#   snakemake --configfile ../config/server.yaml --workflow-profile profiles/local
+# bwa index is single-threaded (~1 h, ~5 GB per 1 Gb genome), so the cap is a
+# number of parallel genomes. downloads limits concurrent NCBI/figshare downloads.
+cores: 16
+resources:
+  - mem_mb=128000
+  - downloads=3
+default-resources:
+  - mem_mb=4000
+  - runtime=60
+keep-going: True
+rerun-incomplete: True
+printshellcmds: False
+software-deployment-method: conda
+conda-cleanup-pkgs: cache
+# mtime: changed code/params/envs never re-index existing genomes.
+# input: the metadata table is rebuilt when the set of assemblies changes
+# (e.g. an accession added to exclude_accessions).
+rerun-triggers: [mtime, input]

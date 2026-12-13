@@ -1,0 +1,91 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Output locations  (EDIT for the machine you run on)
+# ──────────────────────────────────────────────────────────────────────────────
+# Root of the reference tree. Each assembly lands in
+#   <ref_root>/<genus>/<species>/<assembly>/
+# where <genus>/<species> come from the NCBI organism name (lower case,
+# e.g. trifolium/repens) and <assembly> is the GenBank accession
+# (e.g. GCA_030914245.1) or, for local assemblies, the name given in
+# local_assemblies_file.
+ref_root: /scratch/references
+
+# Pipeline bookkeeping: raw NCBI query results, logs, benchmarks, and the list
+# of assembly directories on disk that the pipeline does not track. Keep it
+# outside the <genus>/<species> tree.
+pipeline_dir: /scratch/references/_index_refs
+
+# The metadata table for every assembly the pipeline manages.
+metadata_table: /scratch/references/assembly_metadata.tsv
+
+# ──────────────────────────────────────────────────────────────────────────────
+# NCBI query and download (NCBI Datasets CLI)
+# ──────────────────────────────────────────────────────────────────────────────
+# The query runs once, then is reused. To check NCBI for new assemblies, run
+#   workflow/run_snakemake.sh --refresh
+# (= --forcerun query_ncbi). Only accessions without files on disk are then
+# downloaded and indexed.
+ncbi:
+  # Taxa to query: genus (or any taxon) names or NCBI taxids. All descendant
+  # species are included.
+  taxa:
+    - Trifolium
+  # Only GenBank (GCA_) records are downloaded, so sequence names match BAMs
+  # made against the GenBank assemblies. The paired RefSeq accession, when
+  # there is one, is reported in the metadata table.
+  # Assembly levels to keep: any of chromosome, scaffold, contig,
+  # complete_genome. Empty = all levels.
+  assembly_levels: []
+  # Drop assemblies NCBI flags as atypical (e.g. unusual genome size).
+  exclude_atypical: false
+  # Accessions to skip (e.g. GCA_000000000.1). Takes effect without --refresh.
+  exclude_accessions: []
+  # Files to request per assembly (datasets download genome --include).
+  # Annotation files are only present when the submitter provided them.
+  include: genome,gff3,gtf,protein,cds,rna,seq-report
+  # Path or name of the `datasets` executable. Leave as "datasets" (from the
+  # rule env); the test config points it at a mock.
+  datasets_bin: datasets
+  # Concurrent downloads (NCBI and figshare) are capped by the profile's
+  # downloads resource.
+  # If NCBI_API_KEY is set in the environment it is passed to every call
+  # (higher rate limit).
+  download_retries: 2         # retries of a failed download
+  download_runtime_min: 120   # per download
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Local assemblies (not on NCBI)
+# ──────────────────────────────────────────────────────────────────────────────
+# TSV with columns: name, organism, fasta, gff, source (gff and source may be
+# empty). fasta/gff are each one of
+#   - a path (plain, gzip, bzip2, or a zip holding one file),
+#   - a URL (https://, ftp://),
+#   - figshare:<article id>/<file name or file id>: resolved with the figshare
+#     API, md5 checked; a wrong name fails with the article's file list.
+# Files are copied (or downloaded once) into the tree.
+local_assemblies_file: ../resources/local_assemblies.tsv
+figshare_api: https://api.figshare.com/v2
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Assembly statistics (computed from each genome FASTA)
+# ──────────────────────────────────────────────────────────────────────────────
+stats:
+  # Runs of at least this many N split a scaffold into contigs for the
+  # contig N50/L50 columns.
+  min_gap_length: 1
+  mem_mb: 4000
+  runtime_min: 60
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Indexing
+# ──────────────────────────────────────────────────────────────────────────────
+index:
+  samtools_faidx:
+    mem_mb: 2000
+    runtime_min: 30
+  gatk_dict:
+    mem_mb: 4000              # Java heap is set to 80% of this
+    runtime_min: 30
+  bwa_index:                  # single-threaded; ~1 h and ~5 GB for 1 Gb
+    mem_mb: 8000
+    runtime_min: 360
+    extra: ""
