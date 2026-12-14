@@ -118,7 +118,8 @@ What reruns what (profile `rerun-triggers: [mtime, input]`):
 | add to `exclude_accessions` | table rebuilt without it; its files stay on disk (listed in `untracked_assembly_dirs.txt`) |
 | add a row to `local_assemblies.tsv` | that assembly is imported (downloaded if remote) and indexed; table rebuilt |
 | change a local assembly's source | `--forcerun import_local_assembly` (or delete its directory) |
-| `assembly_levels`, `exclude_atypical`, `taxa` | take effect on the next `--refresh` |
+| add a taxon to `taxa` | queried on the next run (no `--refresh` needed); its assemblies are downloaded |
+| `assembly_levels`, `exclude_atypical` | take effect on the next `--refresh` |
 | `stats.min_gap_length` | `--forcerun assembly_stats` |
 | new tool versions in `envs/` | nothing reruns (mtime); `--forcerun bwa_index` etc. to rebuild |
 

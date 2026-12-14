@@ -104,12 +104,13 @@ def ncbi_assemblies():
     exclude_accessions. Raises IncompleteCheckpointException (handled by
     Snakemake) until the query has run.
     """
-    seen = {}
+    seen, queried = {}, set()
     for slug in TAXA:
         table = checkpoints.query_ncbi.get(taxon=slug).output.table
         tab = pd.read_table(table, dtype=str, keep_default_na=False)
         for r in tab.to_dict("records"):
             acc = r["accession"]
+            queried.add(acc)
             if acc in EXCLUDE or acc in seen:  # overlapping taxa list it twice
                 continue
             seen[acc] = dict(
@@ -118,13 +119,17 @@ def ncbi_assemblies():
                 asm=acc,
                 prefix=r["prefix"],
             )
-    unknown = EXCLUDE - set(seen)
-    if unknown:
+    unknown = sorted(EXCLUDE - queried)
+    if unknown and not _WARNED:  # input functions call this repeatedly
         print(
-            f"WARNING: exclude_accessions not in the NCBI query: {sorted(unknown)}",
+            f"WARNING: exclude_accessions not in the NCBI query: {unknown}",
             file=sys.stderr,
         )
+        _WARNED.add("exclude")
     return list(seen.values())
+
+
+_WARNED = set()
 
 
 def ncbi_tables(wildcards):
