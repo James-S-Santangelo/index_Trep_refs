@@ -5,9 +5,7 @@ Downloads every GenBank genome assembly for one or more taxa (e.g. the genus
 goes in its own directory, and the pipeline writes one metadata table covering
 all of them. Each genome is then indexed for samtools, GATK/Picard and BWA. A
 rerun downloads only what is not already on disk, and `--refresh` first asks
-NCBI for new assemblies. Downstream pipelines (`align_trifolium_reads`,
-`clover_popstructure`, `Trep_polarize`, ...) point at the
-`*_genomic.fna` paths listed in the metadata table.
+NCBI for new assemblies. 
 
 ## Strategy
 

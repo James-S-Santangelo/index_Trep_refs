@@ -33,16 +33,18 @@ ncbi:
   # back reuses its stored query and files (nothing is downloaded again).
   taxa:
     - Trifolium
+    - Medicago truncatula
   # Only GenBank (GCA_) records are downloaded, so sequence names match BAMs
   # made against the GenBank assemblies. The paired RefSeq accession, when
   # there is one, is reported in the metadata table.
   # Assembly levels to keep: any of chromosome, scaffold, contig,
   # complete_genome. Empty = all levels.
-  assembly_levels: []
+  assembly_levels: [chromosome, scaffold]
   # Drop assemblies NCBI flags as atypical (e.g. unusual genome size).
   exclude_atypical: false
   # Accessions to skip (e.g. GCA_000000000.1). Takes effect without --refresh.
-  exclude_accessions: []
+  # Current excluded accessions are older or scaffold assemblies for M. truncatula outgroup
+  exclude_accessions: [GCA_002024945.1, GCA_002251925.1, GCA_002251935.1, GCA_002251955.1, GCA_000219495.2]
   # Files to request per assembly (datasets download genome --include).
   # Annotation files are only present when the submitter provided them.
   include: genome,gff3,gtf,protein,cds,rna,seq-report
