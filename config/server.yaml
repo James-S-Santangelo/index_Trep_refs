@@ -26,7 +26,11 @@ metadata_table: /scratch/references/assembly_metadata.tsv
 # downloaded and indexed.
 ncbi:
   # Taxa to query: genus (or any taxon) names or NCBI taxids. All descendant
-  # species are included.
+  # species are included. List EVERY taxon whose assemblies you want managed
+  # (e.g. Trifolium and Medicago truncatula together): a taxon removed from
+  # this list keeps its files on disk, but its assemblies drop out of the
+  # metadata table and are listed in untracked_assembly_dirs.txt. Adding it
+  # back reuses its stored query and files (nothing is downloaded again).
   taxa:
     - Trifolium
   # Only GenBank (GCA_) records are downloaded, so sequence names match BAMs

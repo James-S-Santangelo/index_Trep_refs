@@ -51,5 +51,6 @@ rule assembly_metadata:
     params:
         exclude=sorted(EXCLUDE),
         local=list(LOCAL.values()),
+        ncbi_dir=NCBI_DIR,
     script:
         "../scripts/python/build_metadata_table.py"

@@ -52,6 +52,7 @@ print(
     f"excluded accessions: {len(EXCLUDE)}",
     file=sys.stderr,
 )
+warn_dropped_taxa()
 
 
 wildcard_constraints:
