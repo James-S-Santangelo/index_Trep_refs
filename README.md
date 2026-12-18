@@ -57,7 +57,7 @@ NCBI for new assemblies. Downstream pipelines (`align_trifolium_reads`,
 ├── _index_refs/                              # pipeline_dir
 │   ├── ncbi/<taxon>_genome_report.jsonl      # raw NCBI query
 │   ├── ncbi/<taxon>_assemblies.tsv           # selected accessions + metadata
-│   ├── untracked_assembly_dirs.txt           # dirs at <genus>/<species>/<x> not managed
+│   ├── untracked_assembly_dirs.txt           # dirs at <genus>/<species>/<x> not managed, with the reason when known
 │   ├── sources/<name>/                       # temporary downloads of remote local-assembly files
 │   ├── logs/<rule>/...
 │   └── benchmarks/bwa_index/...
@@ -119,6 +119,7 @@ What reruns what (profile `rerun-triggers: [mtime, input]`):
 | add a row to `local_assemblies.tsv` | that assembly is imported (downloaded if remote) and indexed; table rebuilt |
 | change a local assembly's source | `--forcerun import_local_assembly` (or delete its directory) |
 | add a taxon to `taxa` | queried on the next run (no `--refresh` needed); its assemblies are downloaded |
+| remove a taxon from `taxa` | its assemblies leave the table and are listed as untracked (files stay); a warning names the taxon. Add it back to manage them again: its stored query and files are reused |
 | `assembly_levels`, `exclude_atypical` | take effect on the next `--refresh` |
 | `stats.min_gap_length` | `--forcerun assembly_stats` |
 | new tool versions in `envs/` | nothing reruns (mtime); `--forcerun bwa_index` etc. to rebuild |

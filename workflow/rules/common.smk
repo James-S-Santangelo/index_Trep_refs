@@ -132,6 +132,39 @@ def ncbi_assemblies():
 _WARNED = set()
 
 
+def dropped_query_tables():
+    """
+    Query tables left in NCBI_DIR by taxa that are no longer in ncbi.taxa:
+    slug -> number of accessions. Their assemblies stay on disk but are not
+    managed (no metadata rows, listed as untracked).
+    """
+    out = {}
+    if not os.path.isdir(NCBI_DIR):
+        return out
+    for f in sorted(os.listdir(NCBI_DIR)):
+        if not f.endswith("_assemblies.tsv"):
+            continue
+        slug = f[: -len("_assemblies.tsv")]
+        if slug in TAXA:
+            continue
+        with open(os.path.join(NCBI_DIR, f)) as fh:
+            out[slug] = max(sum(1 for _ in fh) - 1, 0)
+    return out
+
+
+def warn_dropped_taxa():
+    dropped = dropped_query_tables()
+    if dropped:
+        print(
+            "WARNING: earlier NCBI queries exist for taxa not in ncbi.taxa: "
+            + ", ".join(f"{s} ({n} assemblies)" for s, n in dropped.items())
+            + ". Their assemblies are not in the metadata table and are listed "
+            "as untracked. Add them back to ncbi.taxa to manage them (no "
+            "download or re-query is needed when their files are on disk).",
+            file=sys.stderr,
+        )
+
+
 def ncbi_tables(wildcards):
     """Input function: the query checkpoint table of every taxon."""
     return [checkpoints.query_ncbi.get(taxon=t).output.table for t in TAXA]

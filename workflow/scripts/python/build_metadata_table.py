@@ -84,7 +84,32 @@ print(f"{len(out_rows)} assemblies written to {snakemake.output.table}", file=sy
 
 # Directories at <ref_root>/<genus>/<species>/<dir> that the pipeline does not
 # manage (skipping names starting with '_' or '.', e.g. the pipeline dir).
-untracked = []
+# Why a directory is untracked, where we can tell: an excluded accession, an
+# accession from the stored query of a taxon no longer in ncbi.taxa, or an
+# older version of a managed accession.
+TABLE_SUFFIX = "_assemblies.tsv"
+current = {os.path.basename(p) for p in snakemake.input.ncbi}
+dropped = {}
+ncbi_dir = snakemake.params.ncbi_dir
+if os.path.isdir(ncbi_dir):
+    for f in sorted(os.listdir(ncbi_dir)):
+        if f.endswith(TABLE_SUFFIX) and f not in current:
+            for r in read_tsv(os.path.join(ncbi_dir, f)):
+                dropped.setdefault(r["accession"], f[: -len(TABLE_SUFFIX)])
+managed_base = {os.path.basename(p).split(".")[0] for p in managed}
+
+
+def why_untracked(name):
+    if name in EXCLUDE:
+        return " (excluded accession)"
+    if name in dropped:
+        return f" (taxon {dropped[name]} no longer in ncbi.taxa)"
+    if name.split(".")[0] in managed_base and name.startswith("GC"):
+        return " (older version of a managed accession)"
+    return ""
+
+
+untracked, n_dropped = [], 0
 for g in sorted(os.scandir(REF_ROOT), key=lambda e: e.name):
     if not g.is_dir() or g.name[0] in "_.":
         continue
@@ -93,10 +118,15 @@ for g in sorted(os.scandir(REF_ROOT), key=lambda e: e.name):
             continue
         for a in sorted(os.scandir(s.path), key=lambda e: e.name):
             if a.is_dir() and a.name[0] not in "_." and os.path.normpath(a.path) not in managed:
-                note = " (excluded accession)" if a.name in EXCLUDE else ""
+                note = why_untracked(a.name)
+                n_dropped += a.name in dropped and a.name not in EXCLUDE
                 untracked.append(os.path.abspath(a.path) + note)
 with open(snakemake.output.untracked, "w") as out:
     out.write("".join(f"{p}\n" for p in untracked))
 if untracked:
     print(f"WARNING: {len(untracked)} unmanaged assembly directories; "
           f"see {snakemake.output.untracked}", file=sys.stderr)
+if n_dropped:
+    print(f"WARNING: {n_dropped} of them come from taxa no longer in ncbi.taxa "
+          f"({', '.join(sorted(set(dropped.values())))}); add those taxa back to "
+          "manage them", file=sys.stderr)
